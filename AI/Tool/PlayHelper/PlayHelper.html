@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlayHelper</title>
+<link rel="icon" href="/icon.ico">
+<!--
+  PlayHelper 화면. PlayHelper.pyw가 이 파일을 http://127.0.0.1:47821/ 로 보여준다.
+  새 기능 추가: 1) 사이드바 .nav에 버튼 추가  2) <main> 안에 <section class="page" id="page-이름"> 추가
+  GIF 기능 설명/수정 요청: AI/Video/GIF.md
+-->
+<style>
+/* 무채색만 사용. 테마는 밝게(기본)/어둡게 두 가지 — 사이드바 아래 아이콘으로 바꾼다 */
+:root {
+  --bg: #f7f7f8; --panel: #ffffff; --panel-2: #f2f2f4; --line: #e4e4e7;
+  --text: #18181b; --muted: #71717a;
+  --accent: #18181b; --on-accent: #ffffff; --accent-soft: rgba(24, 24, 27, .07);
+  --err: #dc2626;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .04);
+  --radius: 12px;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0d0d0f; --panel: #161618; --panel-2: #212124; --line: #2c2c30;
+  --text: #ededef; --muted: #a1a1aa;
+  --accent: #ffffff; --on-accent: #09090b; --accent-soft: rgba(255, 255, 255, .08);
+  --shadow: none;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 14px/1.5 "Pretendard", "Segoe UI", "Malgun Gothic", system-ui, sans-serif;
+  display: flex; overflow: hidden;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+/* ---------- sidebar ---------- */
+.sidebar {
+  width: 232px; flex: none; padding: 22px 14px; display: flex; flex-direction: column; gap: 6px;
+  background: var(--panel); border-right: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 18px; }
+.brand img { width: 34px; height: 34px; }
+.brand b { font-size: 17px; letter-spacing: -.2px; }
+.nav-label { font-size: 11px; font-weight: 600; color: var(--muted); padding: 10px 10px 4px; letter-spacing: .4px; }
+.nav button {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0;
+  background: none; border-radius: 10px; text-align: left; color: var(--muted); font-weight: 500;
+}
+.nav button:hover:not(:disabled) { background: var(--panel-2); color: var(--text); }
+.nav button.active { background: var(--panel-2); color: var(--text); font-weight: 600; }
+.nav button:disabled { opacity: .5; cursor: default; }
+.nav svg { width: 18px; height: 18px; flex: none; }
+.nav-icon button { width: 40px; height: 40px; padding: 0; justify-content: center; margin-left: 4px; }
+.nav-icon svg { width: 20px; height: 20px; }
+.theme-btn .sun { display: none; }
+:root[data-theme="dark"] .theme-btn .sun { display: block; }
+:root[data-theme="dark"] .theme-btn .moon { display: none; }
+.soon { margin-left: auto; font-size: 10px; padding: 1px 6px; border-radius: 99px; background: var(--panel-2); }
+.sidebar-foot { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; padding: 0 8px; color: var(--muted); font-size: 12px; }
+.icon-btn { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; width: 34px; height: 34px; display: grid; place-items: center; }
+.icon-btn:hover { background: var(--panel-2); }
+
+/* ---------- main ---------- */
+main { flex: 1; overflow-y: auto; padding: 34px 40px 60px; }
+.page { max-width: 900px; margin: 0 auto; }
+.page[hidden] { display: none; }
+h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -.5px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow); }
+.card.wide, .primary.wide { grid-column: 1 / -1; }
+.card h2 { font-size: 15px; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
+
+.seg { display: inline-flex; background: var(--panel-2); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: none; padding: 6px 14px; border-radius: 8px; color: var(--muted); font-weight: 500; }
+.seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.input {
+  width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 11px;
+  background: var(--panel); outline: none; transition: border-color .15s, box-shadow .15s;
+}
+.input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.row { display: flex; gap: 12px; align-items: flex-end; }
+.row > * { flex: 1; }
+.hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+.drop {
+  margin-top: 14px; border: 2px dashed var(--line); border-radius: 14px; padding: 28px 16px;
+  text-align: center; color: var(--muted); transition: all .15s; cursor: pointer;
+}
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.drop svg { width: 30px; height: 30px; color: var(--muted); }
+.drop strong { color: var(--text); }
+.chosen {
+  margin-top: 14px; display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+  background: var(--panel-2); border-radius: 12px;
+}
+.chosen .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.chosen .x { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; }
+.chosen[hidden], .drop[hidden], .url-box[hidden] { display: none; }
+
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--line); background: var(--panel); padding: 6px 12px; border-radius: 99px; font-size: 13px; }
+.chip.on { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.range-row { display: flex; align-items: center; gap: 12px; }
+input[type=range] { flex: 1; accent-color: var(--accent); }
+.badge { min-width: 52px; text-align: center; padding: 4px 8px; border-radius: 8px; background: var(--panel-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.folder { display: flex; gap: 8px; align-items: center; }
+.folder .path { flex: 1; min-width: 0; padding: 10px 12px; background: var(--panel-2); border-radius: 10px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.btn {
+  border: 1px solid var(--line); background: var(--panel); padding: 9px 14px; border-radius: 10px; font-weight: 500;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.btn:hover { background: var(--panel-2); }
+.btn svg { width: 16px; height: 16px; }
+.primary {
+  width: 100%; margin-top: 18px; border: 0; padding: 13px; border-radius: 10px; font-size: 15px; font-weight: 600;
+  background: var(--accent); color: var(--on-accent); transition: opacity .15s;
+}
+.primary:hover { opacity: .88; }
+.primary:active { opacity: .8; }
+
+/* progress + result */
+.status-card[hidden] { display: none; }
+.bar { height: 6px; background: var(--panel-2); border-radius: 99px; overflow: hidden; }
+.bar > div { height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .3s; }
+.bar.indet > div { width: 35% !important; animation: slide 1.2s infinite ease-in-out; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.status-line { display: flex; justify-content: space-between; margin-bottom: 10px; font-weight: 600; }
+.status-line span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+.log { margin-top: 12px; font-size: 12.5px; color: var(--muted); max-height: 120px; overflow-y: auto; white-space: pre-wrap; }
+.log .err { color: var(--err); }
+.jobs { display: flex; flex-direction: column; gap: 14px; }
+.job .status-line { margin-bottom: 6px; font-weight: 500; gap: 12px; }
+.job .title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job .msg { font-size: 12.5px; color: var(--muted); margin-top: 6px; white-space: pre-wrap; word-break: break-all; }
+.job.error .msg { color: var(--err); }
+.job.done .bar > div { opacity: .35; }
+.job .x { border: 0; background: none; color: var(--muted); padding: 0 2px; font-size: 16px; line-height: 1; }
+
+.result { display: grid; grid-template-columns: minmax(0, 1.3fr) 1fr; gap: 20px; align-items: center; }
+.preview { background: repeating-conic-gradient(var(--panel-2) 0 25%, var(--panel) 0 50%) 50% / 20px 20px; border-radius: 12px; display: grid; place-items: center; min-height: 200px; overflow: hidden; border: 1px solid var(--line); }
+.preview img { max-width: 100%; max-height: 360px; display: block; }
+.meta .ok { color: var(--text); font-weight: 700; display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.meta .fname { font-weight: 600; word-break: break-all; }
+.meta .size { color: var(--muted); margin: 4px 0 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.history { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.history button { border: 1px solid var(--line); background: var(--panel-2); border-radius: 12px; padding: 0; overflow: hidden; text-align: left; }
+.history img { width: 100%; height: 90px; object-fit: cover; display: block; }
+.history span { display: block; padding: 6px 8px; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px); opacity: 0;
+  background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 12px; font-weight: 500;
+  transition: all .2s; pointer-events: none; max-width: 80vw; z-index: 10;
+}
+.toast.show { opacity: 1; transform: translateX(-50%); }
+.toast.err { background: var(--err); color: #fff; }
+
+.nav-label:first-child { padding-top: 0; }
+
+/* 촘촘한 배치 (기본) */
+main { padding: 22px 28px 40px; }
+.card { padding: 15px 16px; }
+.grid { gap: 12px; }
+.input { padding: 8px 11px; }
+.primary { padding: 12px; margin-top: 0; }
+h1 { font-size: 22px; }
+
+@media (max-width: 860px) {
+  .sidebar { width: 72px; }
+  .brand b, .nav-label, .nav span, .soon { display: none; }
+  main { padding: 24px 18px 48px; }
+  .grid, .result { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="brand"><img src="/icon.ico" alt=""><b>PlayHelper</b></div>
+  <!-- 메뉴: 분류(nav-label)마다 기능 버튼을 추가한다 (예: 개발 환경). data-page = section id의 "page-" 뒤 이름 -->
+  <nav class="nav" id="nav">
+    <div class="nav-label">영상</div>
+    <button class="active" data-page="gif">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M8 12h2.5M8 12v2.5h2.5M14 9.5v5M17 9.5h-1.5v5M15.5 12H17"/></svg>
+      <span>GIF</span>
+    </button>
+  </nav>
+  <nav class="nav nav-icon" style="margin-top:auto">
+    <button class="theme-btn" id="themeBtn" title="어둡게" aria-label="테마 바꾸기">
+      <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
+  </nav>
+  </aside>
+
+<main>
+<section class="page" id="page-gif">
+  <h1>GIF</h1>
+
+  <div class="grid">
+    <div class="card wide">
+      <h2>영상 고르기</h2>
+      <div class="seg" id="srcMode">
+        <button class="on" data-mode="url">유튜브 링크</button>
+        <button data-mode="file">내 동영상</button>
+      </div>
+      <div class="url-box" id="urlBox" style="margin-top:14px">
+        <input class="input" id="url" placeholder="https://www.youtube.com/watch?v=…  또는  https://youtu.be/…" autocomplete="off">
+      </div>
+      <div class="drop" id="drop" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <div style="margin-top:8px"><strong>동영상을 여기로 끌어다 놓거나</strong> 클릭해서 고르세요</div>
+        <div class="hint">mp4 · mkv · mov · avi · webm …</div>
+      </div>
+      <div class="chosen" id="chosen" hidden>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4-2.5z" fill="var(--accent)"/></svg>
+        <span class="name" id="chosenName"></span>
+        <span class="hint" id="chosenNote" style="margin:0"></span>
+        <button class="x" id="clearFile" title="다시 고르기">×</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>구간</h2>
+      <div class="row">
+        <div class="field"><label>시작</label><input class="input" id="start" value="0" placeholder="1:23"></div>
+        <div class="field">
+          <label><span class="seg" id="lenMode" style="padding:2px"><button class="on" data-mode="duration" style="padding:2px 10px">길이(초)</button><button data-mode="end" style="padding:2px 10px">끝 시간</button></span></label>
+          <input class="input" id="lenValue" value="5">
+        </div>
+      </div>
+      <div class="hint">시간 형식: <b>83</b> · <b>1:23</b> · <b>0:01:23.5</b> — 30초가 넘으면 용량이 매우 커져요.</div>
+    </div>
+
+    <div class="card">
+      <h2>품질</h2>
+      <div class="field">
+        <label>부드러움 (초당 프레임)</label>
+        <div class="range-row"><input type="range" id="fps" min="5" max="30" value="12"><span class="badge" id="fpsVal">12</span></div>
+      </div>
+      <div class="field" style="margin-top:14px">
+        <label>가로 크기 (세로는 비율 유지)</label>
+        <div class="chips" id="widths">
+          <button class="chip" data-w="320">320</button><button class="chip on" data-w="480">480</button>
+          <button class="chip" data-w="640">640</button><button class="chip" data-w="800">800</button>
+          <button class="chip" data-w="1080">1080</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card wide">
+      <h2>저장 위치</h2>
+      <div class="folder">
+        <div class="path" id="outDir" title=""></div>
+        <button class="btn" id="pickFolder">변경</button>
+        <button class="btn" id="openFolder">열기</button>
+      </div>
+    </div>
+
+    <button class="primary wide" id="run">만들기</button>
+
+    <div class="card wide status-card" id="jobsCard" hidden>
+      <h2>진행</h2>
+      <div class="jobs" id="jobs"></div>
+    </div>
+
+    <div class="card wide status-card" id="resultCard" hidden>
+      <div class="result">
+        <div class="preview"><img id="resultImg" alt="만든 GIF"></div>
+        <div class="meta">
+          <div class="ok"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>완성!</div>
+          <div class="fname" id="resultName"></div>
+          <div class="size" id="resultSize"></div>
+          <div class="actions">
+            <button class="btn" data-open="file">열기</button>
+            <button class="btn" data-open="reveal">폴더에서 보기</button>
+            <button class="btn" id="copyPath">경로 복사</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card wide status-card" id="historyCard" hidden>
+      <h2>이번에 만든 GIF</h2>
+      <div class="history" id="history"></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { mode: "url", file: null, lenMode: "duration", width: 480, job: null, result: null, history: [] };
+
+// ---------- 서버 통신 ----------
+async function api(path, body) {
+  const opts = { method: body === undefined ? "GET" : "POST", headers: { "X-PlayHelper": "1" } };
+  if (body !== undefined) { opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
+  const r = await fetch(path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || `요청 실패 (${r.status})`);
+  return data;
+}
+let toastTimer;
+function toast(msg, isErr = false) {
+  const t = $("toast");
+  t.textContent = msg; t.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "toast" + (isErr ? " err" : ""), isErr ? 4500 : 2200);
+}
+const fmtSize = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+
+// ---------- 앱 수명: 창이 열려 있음을 서버에 알림 ----------
+const beat = () => fetch("/api/heartbeat", { method: "POST", headers: { "X-PlayHelper": "1" } }).catch(() => {});
+beat(); setInterval(beat, 3000);
+addEventListener("pagehide", () => navigator.sendBeacon("/api/bye"));
+
+// ---------- 메뉴 이동 ----------
+function showPage(name) {
+  document.querySelectorAll(".page").forEach((p) => p.hidden = p.id !== "page-" + name);
+  document.querySelectorAll(".nav button[data-page]").forEach((b) => b.classList.toggle("active", b.dataset.page === name));
+  try { localStorage.setItem("page", name); } catch {}
+}
+document.querySelectorAll(".nav button[data-page]").forEach((b) => b.onclick = () => showPage(b.dataset.page));
+
+// ---------- 테마 (밝게/어둡게) — 처음엔 윈도우 설정을 따르고, 아이콘을 누르면 바뀐 값을 저장 ----------
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("themeBtn").title = theme === "dark" ? "밝게" : "어둡게";
+}
+let theme;
+try { theme = localStorage.getItem("theme"); } catch {}
+if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+applyTheme(theme);
+$("themeBtn").onclick = () => {
+  theme = theme === "dark" ? "light" : "dark";
+  applyTheme(theme);
+  try { localStorage.setItem("theme", theme); localStorage.removeItem("settings"); } catch {}
+};
+
+// ---------- 1. 영상 고르기 ----------
+function segmented(el, onPick) {
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    e.preventDefault();
+    el.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    onPick(b.dataset.mode);
+  });
+}
+function renderSource() {
+  $("urlBox").hidden = state.mode !== "url";
+  $("drop").hidden = state.mode !== "file" || !!state.file;
+  $("chosen").hidden = state.mode !== "file" || !state.file;
+  if (state.file) { $("chosenName").textContent = state.file.name; $("chosenNote").textContent = state.file.note || ""; }
+}
+segmented($("srcMode"), (m) => { state.mode = m; renderSource(); if (m === "url") $("url").focus(); });
+$("clearFile").onclick = () => { state.file = null; renderSource(); };
+
+$("drop").onclick = async () => {
+  try {
+    const { path } = await api("/api/pick-file", {});
+    if (path) { state.file = { path, name: path.split(/[\\/]/).pop() }; renderSource(); }
+  } catch (e) { toast(e.message, true); }
+};
+["dragenter", "dragover"].forEach((ev) => $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => $("drop").addEventListener(ev, () => $("drop").classList.remove("over")));
+// 창 아무 곳에나 떨어뜨려도 받기 (브라우저가 파일을 열어버리지 않게)
+addEventListener("dragover", (e) => e.preventDefault());
+addEventListener("drop", (e) => {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  if (f) { state.mode = "file"; document.querySelectorAll("#srcMode button").forEach((b) => b.classList.toggle("on", b.dataset.mode === "file")); upload(f); }
+});
+function upload(file) {
+  state.file = { name: file.name, note: "올리는 중 0%", path: null };
+  renderSource();
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/api/upload?name=" + encodeURIComponent(file.name));
+  xhr.setRequestHeader("X-PlayHelper", "1");
+  xhr.upload.onprogress = (e) => { if (e.lengthComputable && state.file) { state.file.note = `올리는 중 ${Math.round(e.loaded / e.total * 100)}%`; renderSource(); } };
+  xhr.onload = () => {
+    if (xhr.status !== 200) { state.file = null; renderSource(); return toast("파일을 올리지 못했어요.", true); }
+    const r = JSON.parse(xhr.responseText);
+    state.file = { name: r.name, path: r.path, note: fmtSize(file.size) }; renderSource();
+  };
+  xhr.onerror = () => { state.file = null; renderSource(); toast("파일을 올리지 못했어요.", true); };
+  xhr.send(file);
+}
+
+// ---------- 2. 구간 / 3. 품질 ----------
+segmented($("lenMode"), (m) => {
+  state.lenMode = m;
+  $("lenValue").value = m === "duration" ? "5" : "";
+  $("lenValue").placeholder = m === "duration" ? "5" : "1:30";
+  $("lenValue").focus();
+});
+// 길이(초) 칸에 "30:54"처럼 시각을 적으면 끝 시간으로 알아듣고 버튼도 바꿔 준다
+$("lenValue").addEventListener("input", () => {
+  if (state.lenMode !== "duration" || !$("lenValue").value.includes(":")) return;
+  state.lenMode = "end";
+  $("lenMode").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.mode === "end"));
+  $("lenValue").placeholder = "1:30";
+});
+$("fps").oninput = () => $("fpsVal").textContent = $("fps").value;
+$("widths").onclick = (e) => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  state.width = +b.dataset.w;
+  $("widths").querySelectorAll(".chip").forEach((x) => x.classList.toggle("on", x === b));
+};
+
+// ---------- 4. 저장 위치 ----------
+function setOutDir(p) { $("outDir").textContent = p; $("outDir").title = p; }
+$("pickFolder").onclick = async () => {
+  try { const { path } = await api("/api/pick-folder", { initial: $("outDir").title }); if (path) setOutDir(path); }
+  catch (e) { toast(e.message, true); }
+};
+$("openFolder").onclick = () => api("/api/open", { what: "folder", path: $("outDir").title }).catch((e) => toast(e.message, true));
+
+// ---------- 실행 (여러 개를 동시에 만들 수 있음) ----------
+const esc = (t) => String(t).replace(/[<&>]/g, (c) => ({ "<": "&lt;", "&": "&amp;", ">": "&gt;" }[c]));
+$("run").onclick = async () => {
+  const source = state.mode === "url" ? $("url").value.trim() : state.file?.path;
+  if (!source) return toast(state.mode === "url" ? "유튜브 링크를 넣어 주세요." : (state.file ? "파일을 올리는 중이에요. 잠시만요." : "동영상을 골라 주세요."), true);
+  const body = {
+    source, start: $("start").value, fps: +$("fps").value, width: state.width, outDir: $("outDir").title,
+    [state.lenMode]: $("lenValue").value,
+  };
+  const label = (state.mode === "url" ? source.replace(/^https?:\/\/(www\.)?/, "") : state.file.name)
+    + "  ·  " + (body.start || "0") + (state.lenMode === "end" ? " ~ " + body.end : " + " + body.duration + "초");
+  try {
+    const { id } = await api("/api/gif", body);
+    if (state.mode === "file") { state.file = null; renderSource(); }   // 올린 임시 파일은 변환 후 지워진다
+    addJob(id, label);
+  } catch (e) { toast(e.message, true); }
+};
+
+function addJob(id, label) {
+  const row = document.createElement("div");
+  row.className = "job";
+  row.innerHTML = `<div class="status-line"><span class="title"></span><span class="pct">준비 중</span></div>
+    <div class="bar indet"><div></div></div><div class="msg"></div>`;
+  row.querySelector(".title").textContent = label;
+  $("jobs").prepend(row);
+  $("jobsCard").hidden = false;
+  $("jobsCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  poll(id, row);
+}
+
+function finishRow(row) {
+  const x = document.createElement("button");
+  x.className = "x"; x.title = "목록에서 지우기"; x.textContent = "×";
+  x.onclick = () => { row.remove(); $("jobsCard").hidden = !$("jobs").children.length; };
+  row.querySelector(".status-line").appendChild(x);
+}
+
+async function poll(id, row) {
+  let job;
+  try { job = await api(`/api/jobs/${id}`); }
+  catch { return setTimeout(() => poll(id, row), 1000); }
+  const bar = row.querySelector(".bar"), pct = row.querySelector(".pct"), msg = row.querySelector(".msg");
+  const last = job.log[job.log.length - 1] || "준비 중…";
+  msg.textContent = last;
+  if (job.progress > 0) {
+    bar.classList.remove("indet");
+    bar.firstElementChild.style.width = (job.progress * 100) + "%";
+    pct.textContent = Math.round(job.progress * 100) + "%";
+  }
+  if (job.status === "running") return setTimeout(() => poll(id, row), 500);
+
+  bar.classList.remove("indet");
+  finishRow(row);
+  if (job.status === "error") {
+    row.classList.add("error");
+    pct.textContent = "실패";
+    msg.textContent = job.error;
+    return toast(job.error.split("\n")[0], true);
+  }
+  row.classList.add("done");
+  bar.firstElementChild.style.width = "100%";
+  pct.textContent = "완료";
+  msg.textContent = job.result.name;
+  showResult(job.id, job.result);
+  state.history.unshift({ id: job.id, result: job.result });
+  renderHistory();
+}
+
+function showResult(id, r) {
+  state.result = { id, ...r };
+  $("resultCard").hidden = false;
+  $("resultImg").src = r.url + "?t=" + Date.now();
+  $("resultName").textContent = r.name;
+  $("resultSize").textContent = fmtSize(r.size) + " · " + r.folder;
+  $("resultCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+document.querySelectorAll("[data-open]").forEach((b) => b.onclick = () =>
+  api("/api/open", { job: state.result.id, what: b.dataset.open }).catch((e) => toast(e.message, true)));
+$("copyPath").onclick = async () => {
+  try { await navigator.clipboard.writeText(state.result.path); toast("경로를 복사했어요"); }
+  catch { toast("복사하지 못했어요", true); }
+};
+
+function renderHistory() {
+  $("historyCard").hidden = state.history.length < 2;
+  $("history").innerHTML = "";
+  for (const h of state.history) {
+    const b = document.createElement("button");
+    b.innerHTML = `<img src="${h.result.url}" alt=""><span></span>`;
+    b.querySelector("span").textContent = h.result.name;
+    b.onclick = () => showResult(h.id, h.result);
+    $("history").appendChild(b);
+  }
+}
+
+// ---------- 시작 ----------
+api("/api/defaults").then((d) => {
+  setOutDir(d.outDir);
+  $("fps").value = d.fps; $("fpsVal").textContent = d.fps;
+  $("lenValue").value = d.duration;
+}).catch(() => toast("서버에 연결하지 못했어요. PlayHelper를 다시 실행해 주세요.", true));
+$("url").addEventListener("keydown", (e) => { if (e.key === "Enter") $("run").click(); });
+renderSource();
+(() => { let p; try { p = localStorage.getItem("page"); } catch {} if (p && $("page-" + p)) showPage(p); })();
+</script>
+</body>
+</html>

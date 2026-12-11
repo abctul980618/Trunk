@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# 도구 결과물
+AI/Tool/output/
+
+# PlayHelper 바로가기 (PC마다 경로가 달라서 make_shortcut.ps1로 각자 만듦)
+/PlayHelper.lnk
+
+# OS / 에디터
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# 비밀 정보
+.env

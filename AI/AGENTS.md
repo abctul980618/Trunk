@@ -1,25 +1,15 @@
-# AGENTS.md — AI 작업 규칙
+# AGENTS.md — AI 문서 목차
 
-이 저장소(Trunk)에서 작업하는 AI 에이전트(Claude Code 등)가 따르는 규칙입니다.
-규칙을 추가하거나 바꿀 때는 이 파일을 수정합니다.
+이 저장소(Trunk)에서 작업하는 AI 에이전트(Claude Code 등)가 읽는 문서의 목차입니다.
+문서는 종류별 폴더에 나눠 두고, 여기서 불러옵니다 (`@경로` = 그 파일을 함께 읽음).
 
-## 소통
-- 모든 답변은 **한국어**로 합니다.
-- 사용자는 Git을 배우는 단계입니다. 용어는 처음 나올 때 짧게 풀어서 설명합니다.
-- 선택지가 있으면 추천안을 먼저 제시합니다.
+- 새 종류(예: 대화 흐름 `Flow/`, 방향성 `Direction/`)가 생기면 `AI/` 아래에 폴더를 만들고 아래에 목록을 추가합니다.
+- 같은 종류 안에서는 주제별로 .md 파일을 나눕니다.
 
-## Git 작업
-- 사용자는 **TortoiseGit**으로 커밋/푸시하는 것을 선호합니다.
-  - AI는 사용자가 요청할 때만 `commit` / `push`를 실행합니다.
-  - 파일을 만들거나 수정한 뒤에는 무엇이 바뀌었는지 알려주고, TortoiseGit으로 커밋할 수 있게 안내합니다.
-- 기본 브랜치: `main`
-- 원격 저장소: https://github.com/abctul980618/Trunk
-- 커밋 이메일은 GitHub noreply 주소를 사용합니다. 실제 이메일 주소를 파일이나 커밋에 넣지 않습니다.
-- 빈 폴더를 유지해야 할 때는 `.gitkeep` 파일을 넣습니다.
-
-## 폴더 구조
-- `AI/` — AI 에이전트 관련 문서 (작업 규칙, 메모 등)
-- `CLAUDE.md` — Claude Code가 자동으로 읽는 진입점 (이 파일을 불러옴)
-
-## 프로젝트 정보
-- 사용 언어/프레임워크: 아직 미정 (정해지면 여기에 추가)
+## Rule — 규칙
+@Rule/Communication.md
+@Rule/Git.md
+@Rule/Naming.md
+@Rule/Folder.md
+@Rule/PlayHelper.md
+@Rule/FeatureDoc.md
